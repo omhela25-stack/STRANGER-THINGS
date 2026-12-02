@@ -150,12 +150,28 @@ def background_music():
     Browsers block sound until the visitor interacts, so we try autoplay and
     fall back to a small play button.
     """
-    if not MUSIC_FILE.exists():
-        st.caption(f"Music file {MUSIC_FILE.name} not found. Keep theme.wav (or your own kids.mp3) next to app.py.")
+    # 1) A song attached through the page wins, 2) otherwise a file in the folder.
+    if "music_bytes" in st.session_state:
+        data, suffix, speed = st.session_state.music_bytes, st.session_state.music_ext, 0.75
+    elif MUSIC_FILE.exists():
+        data, suffix, speed = MUSIC_FILE.read_bytes(), MUSIC_FILE.suffix, MUSIC_SPEED
+    else:
+        data, suffix, speed = None, "", 1.0
+
+    with st.expander("Attach music" if data is None else "Change music", expanded=data is None):
+        up = st.file_uploader("Choose an MP3, WAV or OGG file", type=["mp3", "wav", "ogg"])
+        if up is not None and st.session_state.get("music_name") != up.name:
+            st.session_state.music_bytes = up.getvalue()
+            st.session_state.music_ext = Path(up.name).suffix
+            st.session_state.music_name = up.name
+            st.rerun()
+        if data is None:
+            st.caption(f"Or copy Kids.mp3 (or theme.wav) into: {HERE.resolve()}")
+    if data is None:
         return
-    mime = {".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".wav": "audio/wav"}.get(
-        MUSIC_FILE.suffix.lower(), "audio/mpeg")
-    b64 = base64.b64encode(MUSIC_FILE.read_bytes()).decode()
+
+    mime = {".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".wav": "audio/wav"}.get(suffix.lower(), "audio/mpeg")
+    b64 = base64.b64encode(data).decode()
     components.html(f"""
     <button id="btn" style="background:#150a0d;color:#f3e6dc;border:1px solid #3a1a20;
       border-radius:6px;padding:6px 12px;cursor:pointer;font:14px sans-serif">Play music</button>
@@ -170,7 +186,7 @@ def background_music():
       a.loop = true;
       a.volume = {MUSIC_VOLUME};
       a.preservesPitch = false; a.mozPreservesPitch = false; a.webkitPreservesPitch = false;
-      const setRate = () => {{ a.playbackRate = {MUSIC_SPEED}; }};
+      const setRate = () => {{ a.playbackRate = {speed}; }};
       setRate();
       a.addEventListener('error', () => {{
         msg.textContent = 'Cannot decode this file. Re-export it as a standard .mp3.';
