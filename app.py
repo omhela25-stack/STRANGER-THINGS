@@ -5,12 +5,20 @@ Run:
     ollama pull qwen2.5:7b          # optional, falls back to built-in lore if Ollama is off
     streamlit run app.py
 """
+import base64
 import re
 import time
+from pathlib import Path
 
 import streamlit as st
+import streamlit.components.v1 as components
 
 OLLAMA_MODEL = "qwen2.5:7b"
+
+# Put your own legally obtained audio file next to app.py (mp3/ogg/wav).
+MUSIC_FILE = Path(__file__).parent / "kids.mp3"
+MUSIC_SPEED = 0.75   # 1.0 = normal; lower = slower and deeper (slowed look)
+MUSIC_VOLUME = 0.4
 
 st.set_page_config(page_title="Hawkins Lore", page_icon="💡", layout="centered")
 
@@ -131,7 +139,37 @@ def wall_html(lit: set[str]) -> str:
     return f'<div class="wall">{"".join(rows)}</div>'
 
 
+def background_music():
+    """Looping, slowed background track for the welcome page.
+
+    Browsers block sound until the visitor interacts, so we try autoplay and
+    fall back to a small play button.
+    """
+    if not MUSIC_FILE.exists():
+        st.caption(f"Add a music file named {MUSIC_FILE.name} next to app.py to enable background music.")
+        return
+    mime = {".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".wav": "audio/wav"}.get(
+        MUSIC_FILE.suffix.lower(), "audio/mpeg")
+    b64 = base64.b64encode(MUSIC_FILE.read_bytes()).decode()
+    components.html(f"""
+    <audio id="bg" loop src="data:{mime};base64,{b64}"></audio>
+    <button id="btn" style="background:#150a0d;color:#f3e6dc;border:1px solid #3a1a20;
+      border-radius:6px;padding:6px 12px;cursor:pointer;font:14px sans-serif">Play music</button>
+    <script>
+      const a = document.getElementById('bg'), b = document.getElementById('btn');
+      a.volume = {MUSIC_VOLUME};
+      a.playbackRate = {MUSIC_SPEED};
+      a.preservesPitch = false; a.mozPreservesPitch = false; a.webkitPreservesPitch = false;
+      const sync = () => b.textContent = a.paused ? 'Play music' : 'Pause music';
+      b.onclick = () => {{ a.paused ? a.play() : a.pause(); }};
+      a.onplay = a.onpause = sync;
+      a.play().catch(() => sync());
+    </script>
+    """, height=44)
+
+
 def welcome():
+    background_music()
     st.markdown('<div class="title">HAWKINS LORE</div>', unsafe_allow_html=True)
     st.markdown('<p class="sub">Ask anything about Hawkins, its heroes and the world beneath it. '
                 'Spell your name on the wall to begin.</p>', unsafe_allow_html=True)
