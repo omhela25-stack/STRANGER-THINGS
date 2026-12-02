@@ -152,20 +152,33 @@ def background_music():
         MUSIC_FILE.suffix.lower(), "audio/mpeg")
     b64 = base64.b64encode(MUSIC_FILE.read_bytes()).decode()
     components.html(f"""
-    <audio id="bg" loop src="data:{mime};base64,{b64}"></audio>
     <button id="btn" style="background:#150a0d;color:#f3e6dc;border:1px solid #3a1a20;
       border-radius:6px;padding:6px 12px;cursor:pointer;font:14px sans-serif">Play music</button>
+    <span id="msg" style="color:#ff8a94;font:13px sans-serif;margin-left:8px"></span>
     <script>
-      const a = document.getElementById('bg'), b = document.getElementById('btn');
+      const btn = document.getElementById('btn'), msg = document.getElementById('msg');
+      // Decode the base64 into a Blob URL (more reliable than a huge data: URL)
+      const bin = atob("{b64}");
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const a = new Audio(URL.createObjectURL(new Blob([bytes], {{type: "{mime}"}})));
+      a.loop = true;
       a.volume = {MUSIC_VOLUME};
-      a.playbackRate = {MUSIC_SPEED};
       a.preservesPitch = false; a.mozPreservesPitch = false; a.webkitPreservesPitch = false;
-      const sync = () => b.textContent = a.paused ? 'Play music' : 'Pause music';
-      b.onclick = () => {{ a.paused ? a.play() : a.pause(); }};
+      const setRate = () => {{ a.playbackRate = {MUSIC_SPEED}; }};
+      setRate();
+      a.addEventListener('error', () => {{
+        msg.textContent = 'Cannot decode this file. Re-export it as a standard .mp3.';
+      }});
+      const sync = () => btn.textContent = a.paused ? 'Play music' : 'Pause music';
+      btn.onclick = () => {{
+        if (a.paused) {{ setRate(); a.play().catch(e => msg.textContent = 'Blocked: ' + e.message); }}
+        else a.pause();
+      }};
       a.onplay = a.onpause = sync;
-      a.play().catch(() => sync());
+      a.play().catch(() => sync());   // autoplay usually blocked until first click
     </script>
-    """, height=44)
+    """, height=48)
 
 
 def welcome():
