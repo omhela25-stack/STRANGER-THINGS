@@ -15,9 +15,14 @@ import streamlit.components.v1 as components
 
 OLLAMA_MODEL = "qwen2.5:7b"
 
-# Put your own legally obtained audio file next to app.py (mp3/ogg/wav).
-MUSIC_FILE = Path(__file__).parent / "kids.mp3"
-MUSIC_SPEED = 0.75   # 1.0 = normal; lower = slower and deeper (slowed look)
+# Music: uses kids.mp3 if you add your own copy next to app.py, otherwise the
+# bundled original loop theme.wav.
+HERE = Path(__file__).parent
+_kids = next((p for p in HERE.iterdir() if p.name.lower() == "kids.mp3"), None)
+if _kids:
+    MUSIC_FILE, MUSIC_SPEED = _kids, 0.75   # 0.75 = slowed and deeper; 1.0 = normal
+else:
+    MUSIC_FILE, MUSIC_SPEED = HERE / "theme.wav", 1.0
 MUSIC_VOLUME = 0.4
 
 st.set_page_config(page_title="Hawkins Lore", page_icon="💡", layout="centered")
@@ -146,7 +151,7 @@ def background_music():
     fall back to a small play button.
     """
     if not MUSIC_FILE.exists():
-        st.caption(f"Add a music file named {MUSIC_FILE.name} next to app.py to enable background music.")
+        st.caption(f"Music file {MUSIC_FILE.name} not found. Keep theme.wav (or your own kids.mp3) next to app.py.")
         return
     mime = {".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".wav": "audio/wav"}.get(
         MUSIC_FILE.suffix.lower(), "audio/mpeg")
@@ -176,7 +181,20 @@ def background_music():
         else a.pause();
       }};
       a.onplay = a.onpause = sync;
-      a.play().catch(() => sync());   // autoplay usually blocked until first click
+
+      // Browsers only allow sound after a user gesture. So: try now, and if blocked,
+      // start on the very first click, tap or key press anywhere on the page.
+      const evts = ['pointerdown', 'keydown', 'touchstart'];
+      const docs = [document];
+      try {{ docs.push(window.parent.document); }} catch (e) {{}}
+      const detach = () => docs.forEach(d => evts.forEach(ev => d.removeEventListener(ev, kick, true)));
+      function kick() {{
+        if (!a.paused) {{ detach(); return; }}
+        setRate();
+        a.play().then(detach).catch(() => {{}});
+      }}
+      docs.forEach(d => evts.forEach(ev => d.addEventListener(ev, kick, true)));
+      a.play().then(detach).catch(() => sync());
     </script>
     """, height=48)
 
