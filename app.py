@@ -217,7 +217,7 @@ def background_music():
 
 def welcome():
     background_music()
-    st.markdown('<div class="title">HAWKINS LORE</div>', unsafe_allow_html=True)
+    st.markdown('<div class="title">BE BACK ON 31st Page </div>', unsafe_allow_html=True)
     st.markdown('<p class="sub">Ask anything about Hawkins, its heroes and the world beneath it. '
                 'Spell your name on the wall to begin.</p>', unsafe_allow_html=True)
     wall = st.empty()
